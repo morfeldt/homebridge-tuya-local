@@ -68,6 +68,7 @@ class TuyaLan {
         [this.log, this.config, this.api] = [...props];
 
         this.cachedAccessories = new Map();
+        this.liveDevices = new Map();
         this.api.hap.EnergyCharacteristics = require('./lib/EnergyCharacteristics')(this.api.hap.Characteristic);
 
         if(!this.config || !this.config.devices) {
@@ -128,14 +129,8 @@ class TuyaLan {
                 if (devices[id]) {
                     this.log.info('Device %s (%s) IP changed from %s to %s.', devices[id].name, id, oldIp, newIp);
                     devices[id].ip = newIp;
-                    // Optionally, reconnect or update accessory
-                    const device = new TuyaAccessory({
-                        ...devices[id],
-                        log: this.log,
-                        UUID: UUID.generate(PLUGIN_NAME + ':' + id),
-                        connect: false
-                    });
-                    this.addAccessory(device);
+                    const live = this.liveDevices.get(id);
+                    if (live) live.changeIp(newIp);
                 } else {
                     this.log.warn('IP changed for unknown device %s from %s to %s.', id, oldIp, newIp);
                 }
@@ -226,6 +221,7 @@ class TuyaLan {
 
     addAccessory(device) {
         const deviceConfig = device.context;
+        this.liveDevices.set(deviceConfig.id, device);
         const type = (deviceConfig.type || '').toLowerCase();
 
         const Accessory = CLASS_DEF[type];
